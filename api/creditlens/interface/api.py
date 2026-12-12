@@ -207,8 +207,8 @@ def create_app(container: Container) -> FastAPI:
         return store.model_card(None)
 
     @app.get("/v1/shadow", tags=["monitoring"], summary="Shadow models vs the champion on the same applications")
-    def shadow() -> list[dict[str, Any]]:
-        return store.shadow_comparison()
+    def shadow(version: str | None = None) -> list[dict[str, Any]]:
+        return store.shadow_comparison(version)
 
     @app.get("/v1/fairness/live", tags=["monitoring"], summary="Approval parity of the decisions actually made")
     def fairness_live() -> list[dict[str, Any]]:

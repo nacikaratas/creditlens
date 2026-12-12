@@ -251,3 +251,11 @@ def test_decisions_after_a_promotion_use_the_new_champion(seeded: PgStore) -> No
     _, after, _ = service.decide(good_applicant(), None, "p2")
     assert after.model_version == before.shadows[0].model_version
     assert after.shadows[0].model_version == before.model_version  # the old champion keeps shadow-scoring
+
+
+def test_shadow_comparison_can_be_limited_to_one_version(seeded: PgStore) -> None:
+    service = _service(seeded)
+    service.decide(good_applicant(), None, "one")
+    shadow = next(m["version"] for m in seeded.list_models() if m["status"] == "shadow")
+    assert [r["shadow_version"] for r in seeded.shadow_comparison(shadow)] == [shadow]
+    assert seeded.shadow_comparison("no-such-version") == []

@@ -251,7 +251,7 @@ class PgStore:
             return None if previous is None else str(previous["version"])
 
     # ---- monitoring ------------------------------------------------------------------------------------------------
-    def shadow_comparison(self) -> list[dict[str, Any]]:
+    def shadow_comparison(self, shadow_version: str | None = None) -> list[dict[str, Any]]:
         with self._conn() as conn:
             rows = conn.execute(
                 """SELECT s.model_version AS shadow_version, d.model_version AS champion_version,
@@ -267,9 +267,10 @@ class PgStore:
                           percentile_cont(0.95) WITHIN GROUP (ORDER BY abs(s.pd - d.pd))::float AS p95_abs_pd_diff
                    FROM shadow_scores s
                    JOIN decisions d ON d.id = s.decision_id
-                   WHERE s.model_version <> d.model_version
+                   WHERE s.model_version <> d.model_version AND (%s::text IS NULL OR s.model_version = %s)
                    GROUP BY s.model_version, d.model_version
-                   ORDER BY s.model_version, d.model_version"""
+                   ORDER BY s.model_version, d.model_version""",
+                (shadow_version, shadow_version),
             ).fetchall()
             return [dict(r) for r in rows]
 

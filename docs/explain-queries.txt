@@ -1,0 +1,108 @@
+# 300,000 decisions, 300,000 shadow scores in 6 contiguous blocks (each shadow model scored one time window, as in real life)
+
+## 1. Shadow comparison for ONE shadow version, WITHOUT shadow_scores_by_version
+
+GroupAggregate (actual rows=1 loops=1)
+  Group Key: d.model_version
+  Buffers: shared hit=7362, temp read=337 written=338
+  ->  Sort (actual rows=50000 loops=1)
+        Sort Key: d.model_version
+        Sort Method: external merge  Disk: 2696kB
+        Buffers: shared hit=7362, temp read=337 written=338
+        ->  Hash Join (actual rows=50000 loops=1)
+              Hash Cond: (d.id = s.decision_id)
+              Join Filter: (s.model_version <> d.model_version)
+              Buffers: shared hit=7362
+              ->  Seq Scan on decisions d (actual rows=300000 loops=1)
+                    Buffers: shared hit=4862
+              ->  Hash (actual rows=50000 loops=1)
+                    Buckets: 65536  Batches: 1  Memory Usage: 3637kB
+                    Buffers: shared hit=2500
+                    ->  Seq Scan on shadow_scores s (actual rows=50000 loops=1)
+                          Filter: (model_version = 'shadow-3'::text)
+                          Rows Removed by Filter: 250000
+                          Buffers: shared hit=2500
+Planning:
+  Buffers: shared hit=159 read=1
+Planning Time: 1.653 ms
+Execution Time: 171.113 ms
+
+
+## 1b. Just the slice of one shadow version, WITHOUT the index
+
+Finalize Aggregate (actual rows=1 loops=1)
+  Buffers: shared hit=2500
+  ->  Gather (actual rows=2 loops=1)
+        Workers Planned: 1
+        Workers Launched: 1
+        Buffers: shared hit=2500
+        ->  Partial Aggregate (actual rows=1 loops=2)
+              Buffers: shared hit=2500
+              ->  Parallel Seq Scan on shadow_scores (actual rows=25000 loops=2)
+                    Filter: (model_version = 'shadow-3'::text)
+                    Rows Removed by Filter: 125000
+                    Buffers: shared hit=2500
+Planning:
+  Buffers: shared hit=15 read=3
+Planning Time: 0.213 ms
+Execution Time: 23.407 ms
+
+
+## 2. Same query WITH shadow_scores_by_version (index-only scan on the covering index)
+
+GroupAggregate (actual rows=1 loops=1)
+  Group Key: d.model_version
+  Buffers: shared hit=4863 read=360, temp read=337 written=338
+  ->  Sort (actual rows=50000 loops=1)
+        Sort Key: d.model_version
+        Sort Method: external merge  Disk: 2696kB
+        Buffers: shared hit=4863 read=360, temp read=337 written=338
+        ->  Hash Join (actual rows=50000 loops=1)
+              Hash Cond: (d.id = s.decision_id)
+              Join Filter: (s.model_version <> d.model_version)
+              Buffers: shared hit=4863 read=360
+              ->  Seq Scan on decisions d (actual rows=300000 loops=1)
+                    Buffers: shared hit=4862
+              ->  Hash (actual rows=50000 loops=1)
+                    Buckets: 65536  Batches: 1  Memory Usage: 3637kB
+                    Buffers: shared hit=1 read=360
+                    ->  Index Only Scan using shadow_scores_by_version on shadow_scores s (actual rows=50000 loops=1)
+                          Index Cond: (model_version = 'shadow-3'::text)
+                          Heap Fetches: 0
+                          Buffers: shared hit=1 read=360
+Planning:
+  Buffers: shared hit=41
+Planning Time: 0.501 ms
+Execution Time: 154.647 ms
+
+
+## 2b. Just the slice of one shadow version, WITH the index
+
+Aggregate (actual rows=1 loops=1)
+  Buffers: shared hit=361
+  ->  Index Only Scan using shadow_scores_by_version on shadow_scores (actual rows=50000 loops=1)
+        Index Cond: (model_version = 'shadow-3'::text)
+        Heap Fetches: 0
+        Buffers: shared hit=361
+Planning Time: 0.101 ms
+Execution Time: 9.564 ms
+
+
+## 3. Latest 50 decisions of a model version, using decisions_model_created (no sort node)
+
+Limit (actual rows=50 loops=1)
+  Buffers: shared hit=2 read=2
+  ->  Index Scan using decisions_model_created on decisions (actual rows=50 loops=1)
+        Index Cond: (model_version = 'champ'::text)
+        Buffers: shared hit=2 read=2
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.157 ms
+Execution Time: 0.091 ms
+
+
+## 4. Sizes
+
+decisions       69 MB
+shadow_scores   48 MB
+applications    42 MB
