@@ -24,5 +24,5 @@ A new model should not decide on real applicants before we know how it behaves o
 
 ## Consequences
 + Promotion is atomic and auditable; a test hammers it from 12 threads and always ends with exactly one champion and no errors.
-- Scoring N shadow models multiplies inference cost by N+1 (about a millisecond each here); fine for tens of models.
+- Scoring N shadow models multiplies inference cost by N+1 (tree-ensemble inference on one row is cheap, but it is not free); fine for a handful of challengers.
 - The model text sits in a `text` column (about 0.5 MB per version): trivial for dozens of versions, wrong for hundreds.
