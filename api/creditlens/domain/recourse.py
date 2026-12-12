@@ -71,21 +71,19 @@ def _relative_effort(r: Recourse) -> float:
 
 
 def _combined(applicant: Applicant, predict: PredictPd, target: float) -> list[Recourse]:
-    amount0, util0 = applicant.loan_amount, applicant.credit_utilization
+    """Smaller loan + lower utilization + lower debt burden, moved together in proportion."""
+    amount0, util0, dti0 = applicant.loan_amount, applicant.credit_utilization, applicant.debt_to_income
     for i in range(1, STEPS + 1):
         frac = i / STEPS
         amount = amount0 * (1 - 0.8 * frac)
-        util = max(util0 * (1 - frac * 0.9), 0.05)
-        candidate = applicant.with_changes(loan_amount=amount, credit_utilization=util)
-        pd = predict(candidate)
+        util = max(util0 * (1 - 0.9 * frac), 0.05)
+        dti = max(dti0 * (1 - 0.8 * frac), 0.05)
+        pd = predict(applicant.with_changes(loan_amount=amount, credit_utilization=util, debt_to_income=dti))
         if pd <= target:
-            return [
-                Recourse(
-                    (
-                        Change("loan_amount", amount0, round(amount, 2)),
-                        Change("credit_utilization", util0, round(util, 3)),
-                    ),
-                    pd,
-                )
-            ]
+            changes = [Change("loan_amount", amount0, round(amount, 2))]
+            if util < util0:
+                changes.append(Change("credit_utilization", util0, round(util, 3)))
+            if dti < dti0:
+                changes.append(Change("debt_to_income", dti0, round(dti, 3)))
+            return [Recourse(tuple(changes), pd)]
     return []
