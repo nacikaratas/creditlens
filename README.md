@@ -65,7 +65,7 @@ docker compose up --build
 ```
 
 * Console: http://localhost:3004 · API docs: http://localhost:8000/docs
-* The API image trains both models at build time (about 5 s), so the stack is self-contained. On first start the first model becomes champion and the other a shadow.
+* The API image trains both models at build time (a few seconds), so the stack is self-contained. On first start the first model becomes champion and the other a shadow.
 * Click **Simulate 300 applicants** on the *Models & shadow* tab to fill the monitoring screens.
 
 Without Docker for the API: `cd api && pip install -r requirements-dev.txt && python -m creditlens train --out models`, then `DATABASE_URL=postgresql://... python -m creditlens serve`.
